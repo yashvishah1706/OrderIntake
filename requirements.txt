@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+httpx
+psycopg[binary]
+pdfplumber
+pytesseract
+pillow
+boto3
+reportlab
+moto[s3]
+pytest
+opencv-python-headless
+numpy
+pypdfium2
