@@ -2,3 +2,6 @@ web/node_modules
 web/.next
 __pycache__
 results_*.json
+.terraform/
+*.tfstate*
+*.tfvars

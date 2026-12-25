@@ -1,0 +1,40 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  app:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: ci-only, POSTGRES_DB: intake_test }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    env: { PGHOST: localhost, PGUSER: postgres, PGPASSWORD: ci-only, DATABASE_URL: "host=localhost user=postgres password=ci-only dbname=intake_test" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: sudo apt-get update && sudo apt-get install -y tesseract-ocr fonts-dejavu-core
+      - run: pip install -r requirements.txt
+      - run: pytest -q tests
+      - run: python scripts/mutants_assistant.py
+      - run: python scripts/eval_assistant.py
+  deploy-kit:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: infra } }
+    env: { AWS_ACCESS_KEY_ID: test, AWS_SECRET_ACCESS_KEY: test, AWS_DEFAULT_REGION: us-east-1 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install "moto[server]" boto3 checkov
+      - run: terraform fmt -check && terraform init -input=false && terraform validate
+      - run: checkov -d . --framework terraform --compact --quiet
+      - name: Apply to a local AWS emulator, check, and look for drift
+        run: |
+          (moto_server -p 5556 -s &) ; sleep 4
+          printf 'customer = "prairie-pumps"\naccount_id = "123456789012"\naws_endpoint = "https://localhost:5556"\n' > ci.tfvars
+          terraform apply -input=false -auto-approve -var-file=ci.tfvars
+          PYTHONPATH=.. AWS_ENDPOINT=https://localhost:5556 python tests/check_deployed.py prairie-pumps 123456789012
+          terraform plan -input=false -detailed-exitcode -var-file=ci.tfvars

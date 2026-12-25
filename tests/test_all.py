@@ -37,7 +37,7 @@ def row(part, qty=10, price=None, item=None):
 def make(fail=0.0, lose=0.0, seed=1):
     erp = create_erp(fail, lose, seed)
     s = Intake("dbname=intake_test", RestERP(TestClient(erp)), sleep=lambda _: None)
-    s.db.execute("drop table if exists lines, orders, aliases, audit")
+    s.db.execute("drop table if exists lines, orders, aliases, audit, feedback, agreed_prices, documents")
     s.init()
     return s, erp
 
@@ -263,12 +263,14 @@ def test_originals_are_kept_encrypted_and_served_only_when_signed_in():
     with mock_aws():
         s3 = boto3.client("s3", region_name="us-east-1")
         s3.create_bucket(Bucket="docs")
+        key_id = boto3.client("kms", region_name="us-east-1").create_key()["KeyMetadata"]["KeyId"]
         s, _ = make()
-        s.archive = Archive(s3, "docs")
+        s.archive = Archive(s3, "docs", kms_key=key_id)
         data = doc(row(P1))
         oid = s.ingest("a.pdf", data)
         key = "originals/" + s.order(oid)["doc_hash"]
-        assert s3.head_object(Bucket="docs", Key=key)["ServerSideEncryption"] == "AES256"
+        head = s3.head_object(Bucket="docs", Key=key)
+        assert head["ServerSideEncryption"] == "aws:kms" and key_id in head["SSEKMSKeyId"]
         c = TestClient(create_app(s, "secret"))
         assert c.get(f"/orders/{oid}/original").status_code == 401
         assert c.get(f"/orders/{oid}/original", headers={"Authorization": "Bearer secret"}).content == data

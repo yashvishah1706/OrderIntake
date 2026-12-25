@@ -9,3 +9,8 @@ create table if not exists lines(
   raw text not null, item text, part text, qty int, price numeric, how text, primary key(order_id, n));
 create table if not exists aliases(customer text, alias text, part text not null, primary key(customer, alias));
 create table if not exists audit(id serial primary key, at timestamptz default now(), actor text, action text, order_id int, detail jsonb);
+create table if not exists documents(customer text not null, doc_id text primary key, title text not null, body text not null);
+create table if not exists agreed_prices(customer text not null, part text not null, doc_id text not null references documents(doc_id),
+  price numeric not null check (price > 0), primary key(customer, part));
+create table if not exists feedback(id serial primary key, at timestamptz default now(), customer text not null, question text not null,
+  answer text not null, verdict text not null check (verdict in ('right','wrong')), part_said text, correct_part text, note text);

@@ -1,0 +1,44 @@
+{
+  "before": {
+    "right": 155,
+    "n": 275
+  },
+  "after": {
+    "right": 275,
+    "n": 275
+  },
+  "flagged": 60,
+  "held_out": {
+    "before": 0,
+    "after": 60,
+    "n": 60
+  },
+  "regression": {
+    "right": 60,
+    "n": 60
+  },
+  "sloppy": {
+    "changed_number": {
+      "n": 26,
+      "wrong_shown": 0
+    },
+    "made_up_source": {
+      "n": 35,
+      "wrong_shown": 0
+    },
+    "no_source": {
+      "n": 22,
+      "wrong_shown": 0
+    },
+    "from_memory": {
+      "n": 24,
+      "wrong_shown": 0
+    }
+  },
+  "sloppy_clean": {
+    "n": 153,
+    "right": 153
+  },
+  "leaks": 0,
+  "wrong_shown_after": 0
+}

@@ -7,11 +7,15 @@ PROMPT = ("Read these lines from a customer's purchase order that a parser could
 
 
 class Archive:
-    def __init__(self, s3, bucket):
-        self.s3, self.bucket = s3, bucket
+    """With a KMS key, each original is encrypted under the customer's own key. Without one, the bucket's default
+    encryption applies (the deploy kit in infra/ sets that to the customer's key). Earlier versions forced S3-managed
+    keys here, which silently overrode the customer's key; the deploy check caught it."""
+    def __init__(self, s3, bucket, kms_key=None):
+        self.s3, self.bucket, self.kms_key = s3, bucket, kms_key
 
     def put(self, digest, data):
-        self.s3.put_object(Bucket=self.bucket, Key=f"originals/{digest}", Body=data, ServerSideEncryption="AES256")
+        extra = {"ServerSideEncryption": "aws:kms", "SSEKMSKeyId": self.kms_key} if self.kms_key else {}
+        self.s3.put_object(Bucket=self.bucket, Key=f"originals/{digest}", Body=data, **extra)
 
     def get(self, digest):
         return self.s3.get_object(Bucket=self.bucket, Key=f"originals/{digest}")["Body"].read()
